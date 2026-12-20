@@ -18,7 +18,7 @@ if kctx -n argocd get application platform-root >/dev/null 2>&1; then
   while :; do
     not_ready="$(kctx -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.sync.status}{" "}{.status.health.status}{"\n"}{end}' \
       | awk '$2 != "Synced" || $3 != "Healthy"')"
-    expected=5  # platform-root, argocd, platform-system, tenants, fake-gpu-operator
+    expected=6  # platform-root, argocd, platform-system, tenants, fake-gpu-operator, kueue
     count="$(kctx -n argocd get applications --no-headers | wc -l | tr -d ' ')"
     [ -z "$not_ready" ] && [ "$count" -ge "$expected" ] && break
     [ "$SECONDS" -gt "$deadline" ] && { kctx -n argocd get applications; die "applications not in sync"; }
@@ -70,6 +70,16 @@ pool="$(kctx get node "$node" -o jsonpath='{.metadata.labels.gpulab\.io/pool}')"
 kctx -n tenant-research delete pod gpu-smoke --wait=false >/dev/null
 [ "$pool" = "gpu" ] || die "GPU pod landed on node $node in pool '$pool', expected pool gpu"
 ok "GPU pod ran on $node (pool gpu)"
+
+log "Kueue (waiting up to 5 minutes for the controller)"
+deadline=$((SECONDS + 300))
+until kctx -n kueue-system get deploy/kueue-controller-manager >/dev/null 2>&1; do
+  [ "$SECONDS" -gt "$deadline" ] && die "Kueue was not installed"
+  sleep 5
+done
+kctx -n kueue-system rollout status deploy/kueue-controller-manager --timeout=300s >/dev/null
+kctx get crd clusterqueues.kueue.x-k8s.io >/dev/null || die "Kueue CRDs missing"
+ok "Kueue controller is running and its CRDs are installed"
 
 log "tenant namespaces"
 for t in research product; do

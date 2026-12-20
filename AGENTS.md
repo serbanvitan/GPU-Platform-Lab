@@ -9,7 +9,7 @@ GPU Platform Lab is a multi-tenant Kubernetes platform for AI workloads, built a
 ## Current state
 
 - **Done: phase 0.** Local kind cluster, Argo CD GitOps (app of apps), two isolated tenants, CI with an end-to-end test.
-- **In progress: phase 1.** Step 1 done: the fake GPU operator gives the `simulated-h100` node 8 GPUs and the `simulated-l4` node 4. Next steps: Kueue for quotas, borrowing, preemption and gang scheduling, then KWOK to scale to hundreds of simulated nodes.
+- **In progress: phase 1.** Step 1 done: the fake GPU operator gives the `simulated-h100` node 8 GPUs and the `simulated-l4` node 4. Step 2 in progress: Kueue 0.21.2 is installed (`gitops/apps/kueue.yaml`), with no queues yet. Next: ClusterQueues and LocalQueues per tenant for quotas, borrowing, preemption and gang scheduling, then KWOK to scale to hundreds of simulated nodes.
 - Later phases are listed in the README roadmap. Do not build ahead of the current phase unless asked.
 
 ## Repository map

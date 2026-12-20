@@ -12,3 +12,16 @@ stringData:
   type: helm
   url: ghcr.io/run-ai/fake-gpu-operator
   enableOCI: "true"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-kueue
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  name: kueue
+  type: helm
+  url: registry.k8s.io/kueue/charts
+  enableOCI: "true"

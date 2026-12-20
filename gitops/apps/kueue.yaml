@@ -1,0 +1,27 @@
+# Kueue (phase 1): the job queueing layer. It decides WHEN a job may start,
+# based on per-tenant GPU quotas, borrowing and priorities; the Kubernetes
+# scheduler still decides WHERE its pods run. This app only installs Kueue;
+# queues and quotas are added in the next step.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kueue
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"   # after the GPU operator (0), before tenants (10)
+spec:
+  project: default
+  source:
+    repoURL: registry.k8s.io/kueue/charts
+    chart: kueue
+    targetRevision: 0.21.2
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kueue-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true   # Kueue's CRDs are too large for client-side apply

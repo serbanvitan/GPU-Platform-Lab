@@ -38,6 +38,7 @@ case "$GITOPS_MODE" in
     # Applications whose source is an external chart, not this repo, work the
     # same in both modes, so Argo CD installs them here too.
     kctx apply -f "$REPO_ROOT/gitops/apps/fake-gpu-operator.yaml" >/dev/null
+    kctx apply -f "$REPO_ROOT/gitops/apps/kueue.yaml" >/dev/null
     ;;
   *) die "GITOPS_MODE must be 'git' or 'local'" ;;
 esac
