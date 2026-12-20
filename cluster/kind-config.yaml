@@ -1,0 +1,20 @@
+# Local GPU Platform Lab cluster.
+# One control plane, one "system" worker for platform components, and two
+# workers reserved for GPU workloads. In phase 1 the GPU workers get simulated
+# GPUs from the fake GPU operator; the labels below are what it will select on.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gpu-platform-lab
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      gpulab.io/pool: system
+  - role: worker
+    labels:
+      gpulab.io/pool: gpu
+      gpulab.io/gpu-product: simulated-h100
+  - role: worker
+    labels:
+      gpulab.io/pool: gpu
+      gpulab.io/gpu-product: simulated-l4

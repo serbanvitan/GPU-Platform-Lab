@@ -1,0 +1,18 @@
+# Argo CD, pinned to an exact release. Bootstrapped once by scripts/up.sh,
+# then Argo CD manages this same kustomization itself (gitops/apps/argocd.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+patches:
+  # Serve the UI over plain HTTP behind kubectl port-forward on a laptop.
+  - target:
+      kind: ConfigMap
+      name: argocd-cmd-params-cm
+    patch: |-
+      - op: add
+        path: /data
+        value:
+          server.insecure: "true"

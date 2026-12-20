@@ -1,0 +1,14 @@
+# Namespaces for platform components added in later phases.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gpulab-system   # control plane, gateway (phase 2)
+  labels:
+    gpulab.io/managed-by: platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gpulab-observability   # Prometheus, Grafana, DCGM (phases 3 and 5)
+  labels:
+    gpulab.io/managed-by: platform

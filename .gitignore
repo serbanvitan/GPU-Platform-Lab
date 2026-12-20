@@ -1,0 +1,14 @@
+# Terraform (phases 3 and 4)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+# Python (later phases)
+__pycache__/
+.venv/
+# Local tooling
+.idea/
+.vscode/
+*.log
+kubeconfig*

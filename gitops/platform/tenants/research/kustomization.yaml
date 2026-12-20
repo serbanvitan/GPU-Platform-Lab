@@ -1,0 +1,18 @@
+# Tenant "research". Training-heavy team: large batch jobs, tolerant of queueing.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tenant-research
+resources:
+  - ../base
+labels:
+  - pairs:
+      gpulab.io/tenant: research
+    includeSelectors: false
+patches:
+  - target:
+      kind: RoleBinding
+      name: tenant-editors
+    patch: |-
+      - op: replace
+        path: /subjects/0/name
+        value: gpulab:tenant-research:editors

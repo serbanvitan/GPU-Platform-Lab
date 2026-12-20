@@ -1,0 +1,6 @@
+# Add a tenant: copy a tenant directory, change its name, list it here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - research
+  - product

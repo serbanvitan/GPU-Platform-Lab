@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  KIND_VERSION: v0.33.0
+  KUBECONFORM_VERSION: v0.7.0
+
+jobs:
+  lint:
+    name: Lint and validate manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install linters
+        run: |
+          pip install yamllint shellcheck-py
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+      - name: shellcheck
+        run: shellcheck -x scripts/*.sh
+      - name: validate
+        run: make validate
+
+  e2e:
+    name: End-to-end on a kind cluster
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install kind
+        run: |
+          curl -sSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          sudo install kind /usr/local/bin/kind
+      - name: Bring the platform up
+        # Pull requests test the manifests in the PR itself. Pushes to main test
+        # the real GitOps path: Argo CD syncing from this repository.
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            make up-local
+          else
+            make up
+          fi
+      - name: Verify nodes, GitOps sync and tenant isolation
+        run: make verify
+      - name: Dump state on failure
+        if: failure()
+        run: |
+          kubectl get nodes -o wide || true
+          kubectl get pods -A || true
+          kubectl -n argocd get applications -o wide || true

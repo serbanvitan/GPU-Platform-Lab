@@ -1,0 +1,15 @@
+# CPU and memory ceilings per tenant. GPU quotas are not set here: in phase 1
+# Kueue takes over GPU admission (quotas, borrowing, preemption), which a
+# static ResourceQuota cannot express.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant-quota
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.cpu: "8"
+    limits.memory: 16Gi
+    pods: "50"
+    services.loadbalancers: "0"
