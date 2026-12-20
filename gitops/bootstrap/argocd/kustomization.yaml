@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: argocd
 resources:
   - namespace.yaml
+  - repositories.yaml
   - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
 patches:
   # Serve the UI over plain HTTP behind kubectl port-forward on a laptop.

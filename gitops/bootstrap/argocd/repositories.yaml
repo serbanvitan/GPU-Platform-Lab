@@ -1,0 +1,14 @@
+# Helm charts that Argo CD pulls from OCI registries. Public charts need no
+# credentials, only this declaration with enableOCI.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-fake-gpu-operator
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  name: fake-gpu-operator
+  type: helm
+  url: ghcr.io/run-ai/fake-gpu-operator
+  enableOCI: "true"

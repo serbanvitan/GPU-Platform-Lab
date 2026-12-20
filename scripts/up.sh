@@ -35,6 +35,9 @@ case "$GITOPS_MODE" in
     log "applying platform manifests from this checkout (no Git sync)"
     kctx apply -k "$REPO_ROOT/gitops/platform/system" >/dev/null
     kctx apply -k "$REPO_ROOT/gitops/platform/tenants" >/dev/null
+    # Applications whose source is an external chart, not this repo, work the
+    # same in both modes, so Argo CD installs them here too.
+    kctx apply -f "$REPO_ROOT/gitops/apps/fake-gpu-operator.yaml" >/dev/null
     ;;
   *) die "GITOPS_MODE must be 'git' or 'local'" ;;
 esac

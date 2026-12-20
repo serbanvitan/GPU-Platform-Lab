@@ -18,7 +18,7 @@ if kctx -n argocd get application platform-root >/dev/null 2>&1; then
   while :; do
     not_ready="$(kctx -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.sync.status}{" "}{.status.health.status}{"\n"}{end}' \
       | awk '$2 != "Synced" || $3 != "Healthy"')"
-    expected=4  # platform-root, argocd, platform-system, tenants
+    expected=5  # platform-root, argocd, platform-system, tenants, fake-gpu-operator
     count="$(kctx -n argocd get applications --no-headers | wc -l | tr -d ' ')"
     [ -z "$not_ready" ] && [ "$count" -ge "$expected" ] && break
     [ "$SECONDS" -gt "$deadline" ] && { kctx -n argocd get applications; die "applications not in sync"; }
@@ -26,6 +26,41 @@ if kctx -n argocd get application platform-root >/dev/null 2>&1; then
   done
   ok "all $count Argo CD applications are Synced and Healthy"
 fi
+
+log "simulated GPUs (waiting up to 3 minutes for the device plugin)"
+gpus_on() {  # $1 = value of gpulab.io/gpu-product; prints allocatable nvidia.com/gpu
+  kctx get nodes -l "gpulab.io/gpu-product=$1" -o jsonpath='{.items[0].status.allocatable.nvidia\.com/gpu}'
+}
+deadline=$((SECONDS + 180))
+until [ "$(gpus_on simulated-h100)" = "8" ] && [ "$(gpus_on simulated-l4)" = "4" ]; do
+  [ "$SECONDS" -gt "$deadline" ] && { kctx -n gpu-operator get pods; die "simulated GPUs did not appear"; }
+  sleep 5
+done
+ok "H100 node advertises 8 GPUs, L4 node advertises 4 GPUs"
+
+log "a pod that requests a GPU is scheduled onto a GPU node"
+kctx -n tenant-research delete pod gpu-smoke --ignore-not-found --wait=true >/dev/null
+kctx -n tenant-research apply -f - >/dev/null <<'YAML'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gpu-smoke
+spec:
+  restartPolicy: Never
+  containers:
+    - name: main
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      resources:
+        limits:
+          nvidia.com/gpu: 1
+YAML
+kctx -n tenant-research wait --for=condition=Ready pod/gpu-smoke --timeout=120s >/dev/null
+node="$(kctx -n tenant-research get pod gpu-smoke -o jsonpath='{.spec.nodeName}')"
+pool="$(kctx get node "$node" -o jsonpath='{.metadata.labels.gpulab\.io/pool}')"
+kctx -n tenant-research delete pod gpu-smoke --wait=false >/dev/null
+[ "$pool" = "gpu" ] || die "GPU pod landed on node $node in pool '$pool', expected pool gpu"
+ok "GPU pod ran on $node (pool gpu)"
 
 log "tenant namespaces"
 for t in research product; do

@@ -1,0 +1,43 @@
+# Simulated NVIDIA GPUs (phase 1). The fake GPU operator, from Run:ai (now
+# NVIDIA), advertises nvidia.com/gpu on labelled nodes exactly like the real
+# device plugin does, so schedulers, quotas and dashboards behave as on real
+# hardware. Real GPU nodes arrive in phase 3 and are simply not labelled.
+#
+# Pools are matched by the node label gpulab.io/gpu-product, which
+# cluster/kind-config.yaml sets on the two gpu workers.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fake-gpu-operator
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/run-ai/fake-gpu-operator
+    chart: fake-gpu-operator
+    targetRevision: 0.2.1
+    helm:
+      valuesObject:
+        topology:
+          nodePoolLabelKey: gpulab.io/gpu-product
+          nodePools:
+            simulated-h100:
+              gpuProduct: NVIDIA-H100-80GB-HBM3
+              gpuCount: 8
+              gpuMemory: 81559   # MiB, as nvidia-smi reports it
+            simulated-l4:
+              gpuProduct: NVIDIA-L4
+              gpuCount: 4
+              gpuMemory: 23034   # MiB
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gpu-operator
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

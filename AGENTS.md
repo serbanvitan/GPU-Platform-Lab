@@ -9,7 +9,7 @@ GPU Platform Lab is a multi-tenant Kubernetes platform for AI workloads, built a
 ## Current state
 
 - **Done: phase 0.** Local kind cluster, Argo CD GitOps (app of apps), two isolated tenants, CI with an end-to-end test.
-- **Next: phase 1.** Fake GPU operator and KWOK to simulate GPU nodes; Kueue for quotas, borrowing, preemption and gang scheduling.
+- **In progress: phase 1.** Step 1 done: the fake GPU operator gives the `simulated-h100` node 8 GPUs and the `simulated-l4` node 4. Next steps: Kueue for quotas, borrowing, preemption and gang scheduling, then KWOK to scale to hundreds of simulated nodes.
 - Later phases are listed in the README roadmap. Do not build ahead of the current phase unless asked.
 
 ## Repository map
@@ -17,9 +17,9 @@ GPU Platform Lab is a multi-tenant Kubernetes platform for AI workloads, built a
 | Path | What it is | Edit when |
 | --- | --- | --- |
 | `cluster/kind-config.yaml` | Local cluster: 1 control plane, 1 `system` worker, 2 `gpu` workers | Changing node count or node labels |
-| `gitops/bootstrap/argocd/` | Argo CD install, pinned to v3.6.7, as a kustomization | Upgrading or configuring Argo CD |
+| `gitops/bootstrap/argocd/` | Argo CD install, pinned to v3.6.7, plus `repositories.yaml` declaring OCI Helm registries | Upgrading Argo CD or adding a chart registry |
 | `gitops/bootstrap/root-app.yaml` | The only Application applied by hand; it syncs `gitops/apps/` | Almost never |
-| `gitops/apps/` | One Argo CD Application per platform component | Adding or removing a component |
+| `gitops/apps/` | One Argo CD Application per platform component. `fake-gpu-operator.yaml` installs an external chart with its values inline | Adding or removing a component |
 | `gitops/platform/system/` | Platform namespaces (`gpulab-system`, `gpulab-observability`) | Adding platform namespaces |
 | `gitops/platform/tenants/base/` | What every tenant gets: namespace, quota, limits, network policies, RBAC | Changing isolation for all tenants |
 | `gitops/platform/tenants/<name>/` | One tenant: sets namespace `tenant-<name>`, label and RBAC group | Adding or changing one tenant |
@@ -38,7 +38,7 @@ Run everything from the repository root. All targets are thin wrappers over `scr
 | `shellcheck -x scripts/*.sh` | Lints the scripts (CI runs this) | No |
 | `make up` | Creates the cluster, installs Argo CD, applies the root app (syncs from GitHub `main`) | Creates one |
 | `make up-local` | Same, but applies manifests from the working tree instead of Git | Creates one |
-| `make verify` | Nodes ready, Argo CD apps Synced and Healthy, cross-tenant traffic blocked | Yes |
+| `make verify` | Nodes ready, Argo CD apps Synced and Healthy, simulated GPUs advertised, a GPU pod scheduled, cross-tenant traffic blocked | Yes |
 | `make argocd-ui` | Port-forwards Argo CD to http://localhost:8080 and prints the admin password | Yes |
 | `make down` | Deletes the cluster | No |
 
@@ -77,7 +77,7 @@ The kube context is always `kind-gpu-platform-lab`. Scripts call `kubectl --cont
 
 1. Put its manifests (a kustomization, or a Helm chart referenced from an Application) under `gitops/platform/<component>/`, with versions pinned.
 2. Add `gitops/apps/<component>.yaml`, an Application with automated sync, copying `gitops/apps/platform-system.yaml`. Use the `argocd.argoproj.io/sync-wave` annotation if it must start before or after others (Argo CD is -10, namespaces 0, tenants 10).
-3. In `scripts/up.sh`, add the path to the `local` branch so `make up-local` and CI on pull requests apply it.
+3. In `scripts/up.sh`, add it to the `local` branch so `make up-local` and CI on pull requests apply it. A component from this repo is applied with `kubectl apply -k <path>`. A component from an external chart is applied as its Application file, because it does not depend on this repo being pushed. A chart from an OCI registry also needs an entry in `gitops/bootstrap/argocd/repositories.yaml`.
 4. In `scripts/verify.sh`, raise the expected Application count and add a check that the component actually works, not just that its pods run.
 5. If the choice is not obvious, add an ADR in `docs/decisions/` (next number, same format: Status, Context, Decision, Consequences).
 6. Update the README roadmap status if the change completes part of a phase.
@@ -88,6 +88,7 @@ The kube context is always `kind-gpu-platform-lab`. Scripts call `kubectl --cont
 - kind needs cgroup v2. Docker Desktop with WSL2, recent Linux and GitHub Actions runners all qualify.
 - On Windows, run the scripts inside WSL2, from a clone in the Linux file system, not from OneDrive or `/mnt/c`. See `docs/windows-setup.md`.
 - Argo CD manages itself through `gitops/apps/argocd.yaml` with `prune: false`, so removing something from the Argo CD kustomization will not delete it from the cluster automatically.
+- Simulated GPUs only exist on nodes labelled `gpulab.io/gpu-product` with a value that matches a pool in `gitops/apps/fake-gpu-operator.yaml`. Real GPU nodes (phase 3) must not carry that label.
 - The isolation test in `make verify` pulls `nginx:1.29-alpine` and `busybox:1.37` from Docker Hub.
 
 ## Definition of done
