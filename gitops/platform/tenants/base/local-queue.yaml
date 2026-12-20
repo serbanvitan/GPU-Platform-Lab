@@ -1,0 +1,9 @@
+# The tenant's entry point to Kueue. A job joins it with the label
+#   kueue.x-k8s.io/queue-name: gpu
+# Each tenant directory points it at that tenant's ClusterQueue.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: gpu
+spec:
+  clusterQueue: set-per-tenant

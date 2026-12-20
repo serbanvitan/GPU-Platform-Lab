@@ -18,7 +18,7 @@ if kctx -n argocd get application platform-root >/dev/null 2>&1; then
   while :; do
     not_ready="$(kctx -n argocd get applications -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.sync.status}{" "}{.status.health.status}{"\n"}{end}' \
       | awk '$2 != "Synced" || $3 != "Healthy"')"
-    expected=6  # platform-root, argocd, platform-system, tenants, fake-gpu-operator, kueue
+    expected=7  # platform-root, argocd, platform-system, tenants, fake-gpu-operator, kueue, kueue-queues
     count="$(kctx -n argocd get applications --no-headers | wc -l | tr -d ' ')"
     [ -z "$not_ready" ] && [ "$count" -ge "$expected" ] && break
     [ "$SECONDS" -gt "$deadline" ] && { kctx -n argocd get applications; die "applications not in sync"; }
@@ -72,14 +72,58 @@ kctx -n tenant-research delete pod gpu-smoke --wait=false >/dev/null
 ok "GPU pod ran on $node (pool gpu)"
 
 log "Kueue (waiting up to 5 minutes for the controller)"
-deadline=$((SECONDS + 300))
-until kctx -n kueue-system get deploy/kueue-controller-manager >/dev/null 2>&1; do
-  [ "$SECONDS" -gt "$deadline" ] && die "Kueue was not installed"
-  sleep 5
-done
-kctx -n kueue-system rollout status deploy/kueue-controller-manager --timeout=300s >/dev/null
-kctx get crd clusterqueues.kueue.x-k8s.io >/dev/null || die "Kueue CRDs missing"
+wait_for_kueue
 ok "Kueue controller is running and its CRDs are installed"
+
+log "GPU queues"
+for cq in research product; do
+  active="$(kctx get clusterqueue "$cq" -o jsonpath='{.status.conditions[?(@.type=="Active")].status}')"
+  [ "$active" = "True" ] || die "ClusterQueue $cq is not active"
+done
+ok "ClusterQueues research and product are active in cohort gpu-pool"
+
+log "a GPU job in tenant-research is admitted by Kueue and runs on an H100 node"
+kctx -n tenant-research delete job gpu-queue-smoke --ignore-not-found --wait=true >/dev/null
+kctx -n tenant-research apply -f - >/dev/null <<'YAML'
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gpu-queue-smoke
+  labels:
+    kueue.x-k8s.io/queue-name: gpu   # hands the job to Kueue
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: main
+          image: busybox:1.37
+          command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              nvidia.com/gpu: 2
+YAML
+kctx -n tenant-research wait --for=condition=Complete job/gpu-queue-smoke --timeout=180s >/dev/null \
+  || { kctx -n tenant-research get workloads -o wide; die "GPU job was not admitted or did not finish"; }
+flavor="$(kctx -n tenant-research get workloads -o jsonpath='{.items[0].status.admission.podSetAssignments[0].flavors.nvidia\.com/gpu}')"
+kctx -n tenant-research delete job gpu-queue-smoke --wait=false >/dev/null
+[ "$flavor" = "h100" ] || die "GPU job got flavor '$flavor', expected h100"
+ok "Kueue admitted the job with 2 GPUs of flavor h100, and it completed"
 
 log "tenant namespaces"
 for t in research product; do

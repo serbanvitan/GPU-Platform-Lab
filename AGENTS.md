@@ -9,7 +9,7 @@ GPU Platform Lab is a multi-tenant Kubernetes platform for AI workloads, built a
 ## Current state
 
 - **Done: phase 0.** Local kind cluster, Argo CD GitOps (app of apps), two isolated tenants, CI with an end-to-end test.
-- **In progress: phase 1.** Step 1 done: the fake GPU operator gives the `simulated-h100` node 8 GPUs and the `simulated-l4` node 4. Step 2 in progress: Kueue 0.21.2 is installed (`gitops/apps/kueue.yaml`), with no queues yet. Next: ClusterQueues and LocalQueues per tenant for quotas, borrowing, preemption and gang scheduling, then KWOK to scale to hundreds of simulated nodes.
+- **In progress: phase 1.** Step 1 done: the fake GPU operator gives the `simulated-h100` node 8 GPUs and the `simulated-l4` node 4. Step 2 done: Kueue 0.21.2 (`gitops/apps/kueue.yaml`). Step 3 done: GPU flavors `h100` and `l4`, a ClusterQueue per tenant in cohort `gpu-pool` (research 6 H100 + 2 L4, product 2 H100 + 2 L4), and a LocalQueue `gpu` in every tenant namespace. Next: priorities and a preemption demo, gang scheduling, then KWOK to scale to hundreds of simulated nodes.
 - Later phases are listed in the README roadmap. Do not build ahead of the current phase unless asked.
 
 ## Repository map
@@ -20,6 +20,7 @@ GPU Platform Lab is a multi-tenant Kubernetes platform for AI workloads, built a
 | `gitops/bootstrap/argocd/` | Argo CD install, pinned to v3.6.7, plus `repositories.yaml` declaring OCI Helm registries | Upgrading Argo CD or adding a chart registry |
 | `gitops/bootstrap/root-app.yaml` | The only Application applied by hand; it syncs `gitops/apps/` | Almost never |
 | `gitops/apps/` | One Argo CD Application per platform component. `fake-gpu-operator.yaml` installs an external chart with its values inline | Adding or removing a component |
+| `gitops/platform/kueue/` | Kueue ResourceFlavors (GPU types) and one ClusterQueue per tenant (GPU quotas, cohort, preemption) | Changing GPU quotas or adding a GPU type |
 | `gitops/platform/system/` | Platform namespaces (`gpulab-system`, `gpulab-observability`) | Adding platform namespaces |
 | `gitops/platform/tenants/base/` | What every tenant gets: namespace, quota, limits, network policies, RBAC | Changing isolation for all tenants |
 | `gitops/platform/tenants/<name>/` | One tenant: sets namespace `tenant-<name>`, label and RBAC group | Adding or changing one tenant |
@@ -55,6 +56,7 @@ The kube context is always `kind-gpu-platform-lab`. Scripts call `kubectl --cont
 - **GitOps only.** Every in-cluster component is added as an Application in `gitops/apps/` pointing at a path in this repo. Do not add `kubectl apply` or `helm install` steps to scripts for platform components; `scripts/up.sh` only bootstraps Argo CD and the root app.
 - **Pin versions.** Images, Helm charts and remote manifests use exact versions (for example `v3.6.7`), never `latest` or `stable`.
 - **Tenants share one base.** Isolation changes go in `gitops/platform/tenants/base/` so every tenant stays identical. Per-tenant directories only set the namespace, the `gpulab.io/tenant` label and the RBAC group.
+- **GPU jobs go through Kueue.** A Job joins a tenant queue with the label `kueue.x-k8s.io/queue-name: gpu`. Kueue API is `kueue.x-k8s.io/v1beta2` (the cohort field is `cohortName`).
 - **No GPU limits in ResourceQuota.** GPU admission belongs to Kueue (phase 1), which supports borrowing and preemption. See ADR 0003.
 - **Labels use the `gpulab.io/` prefix**: `gpulab.io/pool` (`system` or `gpu`), `gpulab.io/tenant`, `gpulab.io/managed-by`, `gpulab.io/gpu-product`.
 - **Namespaces:** platform components in `gpulab-*`, tenants in `tenant-<name>`, Argo CD in `argocd`.

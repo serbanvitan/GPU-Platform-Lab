@@ -1,0 +1,24 @@
+# A ResourceFlavor names one kind of node. Kueue counts quota per flavor and,
+# when it admits a job, adds the flavor's nodeLabels to the pods so they land
+# on that kind of node.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: h100
+spec:
+  nodeLabels:
+    gpulab.io/gpu-product: simulated-h100
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: l4
+spec:
+  nodeLabels:
+    gpulab.io/gpu-product: simulated-l4
+---
+# CPU and memory are not tied to a node type.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: default

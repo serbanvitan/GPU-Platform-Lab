@@ -12,7 +12,7 @@ ok "YAML is clean"
 
 log "kustomize build + kubeconform"
 schemas='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
-for dir in gitops/platform/system gitops/platform/tenants; do
+for dir in gitops/platform/system gitops/platform/kueue gitops/platform/tenants; do
   kubectl kustomize "$dir" | kubeconform -strict -summary -schema-location default -schema-location "$schemas"
 done
 kubeconform -strict -summary -schema-location default -schema-location "$schemas" gitops/apps gitops/bootstrap/root-app.yaml

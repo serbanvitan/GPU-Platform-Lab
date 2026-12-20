@@ -1,0 +1,7 @@
+# Platform-wide GPU queueing: which GPU types exist (flavors) and how much of
+# each every tenant is guaranteed (ClusterQueues).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - resource-flavors.yaml
+  - cluster-queues.yaml
