@@ -1,0 +1,29 @@
+# GPU flavors and per-tenant ClusterQueues. Needs Kueue's CRDs, so it syncs
+# after Kueue (wave 5) and retries until they exist.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kueue-queues
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "7"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/serbanvitan/GPU-Platform-Lab.git
+    targetRevision: main
+    path: gitops/platform/kueue
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m

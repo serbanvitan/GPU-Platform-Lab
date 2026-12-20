@@ -1,0 +1,73 @@
+# One ClusterQueue per tenant. nominalQuota is what a tenant is guaranteed.
+# Both queues share the cohort "gpu-pool", so idle GPUs can be borrowed by the
+# other tenant, and taken back (preempted) when their owner needs them.
+#
+#              H100   L4
+#   research     6     2    trains large models
+#   product      2     2    serves models
+#   total        8     4    = the simulated cluster
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: research
+spec:
+  cohortName: gpu-pool
+  namespaceSelector:
+    matchLabels:
+      gpulab.io/tenant: research
+  queueingStrategy: BestEffortFIFO
+  preemption:
+    reclaimWithinCohort: Any            # take back our quota from a borrower
+    withinClusterQueue: LowerPriority   # urgent jobs can evict our own low-priority ones
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: default
+          resources:
+            - name: cpu
+              nominalQuota: "4"
+            - name: memory
+              nominalQuota: 8Gi
+    - coveredResources: ["nvidia.com/gpu"]
+      flavors:
+        - name: h100
+          resources:
+            - name: nvidia.com/gpu
+              nominalQuota: 6
+        - name: l4
+          resources:
+            - name: nvidia.com/gpu
+              nominalQuota: 2
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: product
+spec:
+  cohortName: gpu-pool
+  namespaceSelector:
+    matchLabels:
+      gpulab.io/tenant: product
+  queueingStrategy: BestEffortFIFO
+  preemption:
+    reclaimWithinCohort: Any
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+    - coveredResources: ["cpu", "memory"]
+      flavors:
+        - name: default
+          resources:
+            - name: cpu
+              nominalQuota: "4"
+            - name: memory
+              nominalQuota: 8Gi
+    - coveredResources: ["nvidia.com/gpu"]
+      flavors:
+        - name: h100
+          resources:
+            - name: nvidia.com/gpu
+              nominalQuota: 2
+        - name: l4
+          resources:
+            - name: nvidia.com/gpu
+              nominalQuota: 2

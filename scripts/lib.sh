@@ -22,3 +22,14 @@ cluster_exists() {
 kctx() {
   kubectl --context "kind-${CLUSTER_NAME}" "$@"
 }
+
+# Wait until Kueue's controller (and with it, its admission webhook) is ready.
+wait_for_kueue() {
+  local deadline=$((SECONDS + 300))
+  until kctx -n kueue-system get deploy/kueue-controller-manager >/dev/null 2>&1; do
+    [ "$SECONDS" -gt "$deadline" ] && die "Kueue was not installed"
+    sleep 5
+  done
+  kctx -n kueue-system rollout status deploy/kueue-controller-manager --timeout=300s >/dev/null
+  kctx wait --for=condition=Established crd/clusterqueues.kueue.x-k8s.io crd/localqueues.kueue.x-k8s.io --timeout=60s >/dev/null
+}

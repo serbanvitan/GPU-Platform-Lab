@@ -34,11 +34,15 @@ case "$GITOPS_MODE" in
   local)
     log "applying platform manifests from this checkout (no Git sync)"
     kctx apply -k "$REPO_ROOT/gitops/platform/system" >/dev/null
-    kctx apply -k "$REPO_ROOT/gitops/platform/tenants" >/dev/null
     # Applications whose source is an external chart, not this repo, work the
     # same in both modes, so Argo CD installs them here too.
     kctx apply -f "$REPO_ROOT/gitops/apps/fake-gpu-operator.yaml" >/dev/null
     kctx apply -f "$REPO_ROOT/gitops/apps/kueue.yaml" >/dev/null
+    # Queues and tenants use Kueue's CRDs and webhook, so Kueue must be ready first.
+    log "waiting for Kueue"
+    wait_for_kueue
+    kctx apply -k "$REPO_ROOT/gitops/platform/kueue" >/dev/null
+    kctx apply -k "$REPO_ROOT/gitops/platform/tenants" >/dev/null
     ;;
   *) die "GITOPS_MODE must be 'git' or 'local'" ;;
 esac
