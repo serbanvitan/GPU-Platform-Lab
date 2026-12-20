@@ -71,7 +71,12 @@ gitops/platform/system/  platform namespaces
 gitops/platform/tenants/ tenant base and one directory per tenant
 scripts/                 up, verify, down, doctor, validate
 docs/decisions/          architecture decision records
+AGENTS.md                guide for AI coding agents
 ```
+
+## Working on this repo with AI agents
+
+[AGENTS.md](AGENTS.md) is the guide for AI coding agents: repository map, commands, invariants, step-by-step recipes and the definition of done. `CLAUDE.md` points Claude Code to the same file.
 
 ## Design decisions
 
