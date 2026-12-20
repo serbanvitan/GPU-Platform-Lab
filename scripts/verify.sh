@@ -47,10 +47,19 @@ metadata:
   name: gpu-smoke
 spec:
   restartPolicy: Never
+  securityContext:              # passes Pod Security "restricted"
+    runAsNonRoot: true
+    runAsUser: 65534            # "nobody"; busybox would run as root otherwise
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: main
       image: busybox:1.37
       command: ["sleep", "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
       resources:
         limits:
           nvidia.com/gpu: 1
