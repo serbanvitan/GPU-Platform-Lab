@@ -9,7 +9,8 @@ GPU Platform Lab is a multi-tenant Kubernetes platform for AI workloads, built a
 ## Current state
 
 - **Done: phase 0.** Local kind cluster, Argo CD GitOps (app of apps), two isolated tenants, CI with an end-to-end test.
-- **In progress: phase 1.** Step 1 done: the fake GPU operator gives the `simulated-h100` node 8 GPUs and the `simulated-l4` node 4. Step 2 done: Kueue 0.21.2 (`gitops/apps/kueue.yaml`). Step 3 done: GPU flavors `h100` and `l4`, a ClusterQueue per tenant in cohort `gpu-pool` (research 6 H100 + 2 L4, product 2 H100 + 2 L4), and a LocalQueue `gpu` in every tenant namespace. Next: priorities and a preemption demo, gang scheduling, then KWOK to scale to hundreds of simulated nodes.
+- **Done: phase 1.** The fake GPU operator gives the `simulated-h100` node 8 GPUs and the `simulated-l4` node 4. Kueue 0.21.2 has GPU flavors `h100` and `l4`, a ClusterQueue per tenant in cohort `gpu-pool` (research 6 H100 + 2 L4, product 2 H100 + 2 L4) with reclaim by preemption, and a LocalQueue `gpu` per tenant. Demos: `examples/gpu-sharing` (borrow and reclaim) and `examples/gang-scheduling` (all-or-nothing admission). ADR 0005 explains the choice. Optional later: KWOK to scale to hundreds of simulated nodes.
+- **Next: phase 2.** LLM serving on CPU with vLLM, and the tenant gateway.
 - Later phases are listed in the README roadmap. Do not build ahead of the current phase unless asked.
 
 ## Repository map
@@ -25,6 +26,7 @@ GPU Platform Lab is a multi-tenant Kubernetes platform for AI workloads, built a
 | `gitops/platform/tenants/base/` | What every tenant gets: namespace, quota, limits, network policies, RBAC | Changing isolation for all tenants |
 | `gitops/platform/tenants/<name>/` | One tenant: sets namespace `tenant-<name>`, label and RBAC group | Adding or changing one tenant |
 | `scripts/` | Bash entry points; `lib.sh` holds shared helpers | Changing how the platform is brought up or tested |
+| `examples/` | Hands-on demos with a README each: `gpu-sharing` (borrow and reclaim), `gang-scheduling` (all-or-nothing) | Adding a demo of a new capability |
 | `docs/decisions/` | Architecture decision records (ADRs) | Any decision a reviewer would ask "why?" about |
 | `.github/workflows/ci.yaml` | Lint, schema validation, end-to-end test on kind | Adding checks |
 

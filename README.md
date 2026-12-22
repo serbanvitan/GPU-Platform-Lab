@@ -34,8 +34,8 @@ flowchart TB
 | Phase | What it adds | Runs on | Status |
 | --- | --- | --- | --- |
 | 0. Foundation | Local cluster, GitOps with Argo CD, tenant isolation, CI with an end-to-end test | Laptop | Done |
-| 1. Simulated GPUs and fair scheduling | Fake GPU operator, KWOK, Kueue quotas, borrowing, preemption, gang scheduling | Laptop | In progress: simulated GPUs done |
-| 2. LLM serving and tenant gateway | vLLM on CPU, gateway with OAuth/JWT, per-tenant keys, token rate limits, KEDA | Laptop | Planned |
+| 1. Simulated GPUs and fair scheduling | Fake GPU operator, Kueue quotas per GPU type, borrowing, preemption, gang admission (KWOK scale test optional) | Laptop | Done |
+| 2. LLM serving and tenant gateway | vLLM on CPU, gateway with OAuth/JWT, per-tenant keys, token rate limits, KEDA | Laptop | Next |
 | 3. First real GPU | Terraform, k3s, NVIDIA GPU Operator, time-slicing, DCGM dashboards, benchmarks | Rented GPU VM | Planned |
 | 4. Multi-node GPU cluster | GKE spot L4 node pool from zero, multi-node PyTorch, spot interruption handling | GKE | Planned |
 | 5. Observability, cost, polish | Per-tenant GPU-hour chargeback, idle-GPU reaper, SLOs, chaos drills | Laptop | Planned |
@@ -54,12 +54,13 @@ make down       # delete everything
 
 `make up` syncs from the `main` branch on GitHub. To try changes before you push them, use `make up-local`, which applies the manifests from your checkout instead.
 
-## What phase 0 gives you
+## What phases 0 and 1 give you
 
 - **A 4-node kind cluster**: a control plane, one `system` worker, and two workers labelled `gpulab.io/pool=gpu` that receive simulated GPUs in phase 1.
 - **GitOps from day one**: one root Argo CD Application ("app of apps") owns everything else, including Argo CD itself. The cluster is whatever `main` says.
 - **Tenant isolation**: each tenant gets a namespace with CPU and memory quotas, default limits, Pod Security Admission, RBAC for its own group, and default-deny network policies.
-- **Simulated GPUs** (phase 1, step 1): the fake GPU operator makes one worker look like an 8x H100 node and the other a 4x L4 node, with no GPU hardware.
+- **Simulated GPUs** (phase 1): the fake GPU operator makes one worker look like an 8x H100 node and the other a 4x L4 node, with no GPU hardware.
+- **Fair GPU sharing with Kueue** (phase 1): each tenant has a guaranteed quota per GPU type, borrows idle GPUs from the other tenant, and gets its own back by preemption. Multi-pod jobs are admitted all together or not at all. Try it with the demos in [examples/gpu-sharing](examples/gpu-sharing) and [examples/gang-scheduling](examples/gang-scheduling).
 - **A test that proves it**: `make verify` starts a web server in one tenant and checks that the same tenant can reach it and the other tenant cannot. It also checks both nodes advertise their GPUs and that a pod asking for `nvidia.com/gpu: 1` lands on a GPU node. CI runs the same test on a fresh kind cluster for every pull request.
 
 ## Repository layout
@@ -85,6 +86,7 @@ AGENTS.md                guide for AI coding agents
 - [0002: GitOps with an Argo CD app of apps](docs/decisions/0002-gitops-app-of-apps.md)
 - [0003: Tenant isolation baseline](docs/decisions/0003-tenant-isolation-baseline.md)
 - [0004: Simulated GPUs with the fake GPU operator](docs/decisions/0004-simulated-gpus.md)
+- [0005: Kueue for GPU quotas, sharing and gang admission](docs/decisions/0005-kueue-for-gpu-quotas.md)
 
 ## License
 

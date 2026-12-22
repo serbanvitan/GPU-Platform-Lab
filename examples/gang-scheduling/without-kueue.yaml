@@ -1,0 +1,40 @@
+# A 3-worker "distributed training" job WITHOUT Kueue: each worker needs 3 H100s,
+# 9 in total, but there are only 8. The scheduler places the pods one by one, so
+# 2 workers start and hold 6 GPUs while the 3rd waits forever. Distributed
+# training needs all workers at once, so those 6 GPUs do no useful work.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: ddp-no-gang-
+  namespace: tenant-research
+spec:
+  completionMode: Indexed
+  parallelism: 3
+  completions: 3
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        gpulab.io/gpu-product: simulated-h100
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: busybox:1.37
+          command: ["sleep", "300"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              nvidia.com/gpu: 3

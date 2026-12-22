@@ -1,0 +1,42 @@
+# The same 3-worker job WITH Kueue: Kueue admits all 3 workers together or none.
+# 9 H100s do not fit research's quota plus what it can borrow (6 + 2 = 8),
+# so the whole job waits in the queue and holds no GPU at all. Lower it to
+# 2 GPUs per worker (6 in total) and all 3 workers start at the same time.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: ddp-gang-
+  namespace: tenant-research
+  labels:
+    kueue.x-k8s.io/queue-name: gpu   # hands the whole job to Kueue
+spec:
+  completionMode: Indexed
+  parallelism: 3
+  completions: 3
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        gpulab.io/gpu-product: simulated-h100
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: busybox:1.37
+          command: ["sleep", "300"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              nvidia.com/gpu: 3
