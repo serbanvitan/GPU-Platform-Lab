@@ -1,0 +1,37 @@
+# A "serving" job for the product team: 2 GPUs, H100 only. Product's 2 H100s
+# are guaranteed to it, so if research has borrowed them, Kueue takes them back.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: serve-
+  namespace: tenant-product
+  labels:
+    kueue.x-k8s.io/queue-name: gpu
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        gpulab.io/gpu-product: simulated-h100   # only the h100 flavor will do
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: serve
+          image: busybox:1.37
+          command: ["sleep", "300"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              nvidia.com/gpu: 2

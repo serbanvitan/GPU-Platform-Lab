@@ -1,0 +1,36 @@
+# A "training" job for the research team: 4 H100-class GPUs for 5 minutes.
+# Submit it twice: 2 x 4 = 8 GPUs, more than research's 6 H100 quota, so the
+# second job borrows idle GPUs from the product team's quota.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: train-                # Kubernetes adds a random suffix, so use kubectl create
+  namespace: tenant-research
+  labels:
+    kueue.x-k8s.io/queue-name: gpu    # hands the job to research's Kueue queue
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:                # pod-level: passes Pod Security "restricted"
+        runAsNonRoot: true
+        runAsUser: 65534              # "nobody"
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: train
+          image: busybox:1.37
+          command: ["sleep", "300"]   # stands in for a 5-minute training run
+          securityContext:            # container-level
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              nvidia.com/gpu: 4
